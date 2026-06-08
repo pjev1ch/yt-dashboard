@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shorts Autopilot</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #222222;
+    --accent: #e63946;
+    --accent2: #ff6b6b;
+    --text: #f0f0f0;
+    --muted: #666;
+    --green: #2d9e75;
+    --amber: #f59e0b;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-dot {
+    width: 10px;
+    height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .status-pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .status-pill.running {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #e6394610;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+
+  /* ── METRICS ── */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .metric-value {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .metric-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── RUN BUTTON ── */
+  .run-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .run-info h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .run-info p {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .run-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .count-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+  }
+
+  .btn-run {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: opacity 0.2s;
+  }
+
+  .btn-run:hover { opacity: 0.85; }
+  .btn-run:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── PROGRESS ── */
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 1rem;
+    overflow: hidden;
+    display: none;
+  }
+
+  .progress-bar.visible { display: block; }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.5s ease;
+  }
+
+  .progress-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    display: none;
+  }
+
+  .progress-label.visible { display: block; }
+
+  /* ── LOG ── */
+  .log-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    height: 80px;
+    overflow-y: auto;
+    margin-top: 10px;
+    display: none;
+  }
+
+  .log-box.visible { display: block; }
+  .log-ok { color: var(--green); }
+  .log-err { color: var(--accent); }
+
+  /* ── TWO COL ── */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 2rem;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 1rem;
+  }
+
+  /* ── TRENDS ── */
+  .trend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+
+  .trend-item:last-child { border-bottom: none; }
+
+  .trend-rank {
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    width: 16px;
+  }
+
+  .trend-name { flex: 1; color: var(--text); line-height: 1.3; }
+
+  .trend-src {
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--surface2);
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-family: 'DM Mono', monospace;
+    white-space: nowrap;
+  }
+
+  /* ── VIDEOS TABLE ── */
+  .videos-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-bottom: 2rem;
+  }
+
+  .video-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 10px;
+    background: var(--surface2);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .video-card:last-child { margin-bottom: 0; }
+
+  .video-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+
+  .video-hook {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 8px;
+    line-height: 1.5;
+  }
+
+  .video-tags {
+    font-size: 11px;
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .video-meta {
+    font-size: 10px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-top: 6px;
+  }
+
+  .video-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-end;
+  }
+
+  .btn-sm {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+
+  .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-sm.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .btn-sm.primary:hover { opacity: 0.85; }
+
+  .badge {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .badge-ready { background: #2d9e7520; color: var(--green); }
+  .badge-new { background: #e6394620; color: var(--accent); }
+
+  /* ── MODAL ── */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 1rem;
+  }
+
+  .modal-bg.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 600px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+
+  .modal-title {
+    font-size: 18px;
+    font-weight: 800;
+    margin-bottom: 1.5rem;
+    color: var(--text);
+  }
+
+  .modal-section {
+    margin-bottom: 1.25rem;
+  }
+
+  .modal-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 6px;
+  }
+
+  .modal-content {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: 'DM Mono', monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .copy-btn {
+    float: right;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .copy-btn:hover { color: var(--text); border-color: var(--text); }
+
+  .modal-footer {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+  }
+
+  /* ── SETUP BANNER ── */
+  .setup-banner {
+    background: #e6394610;
+    border: 1px solid #e6394640;
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .setup-banner a { color: var(--accent); }
+
+  /* config modal */
+  .config-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+
+  .config-input:focus { outline: none; border-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Shorts Autopilot
+  </div>
+  <div class="header-right">
+    <span class="status-pill" id="statusPill">Idle</span>
+    <button class="btn-sm" onclick="openConfig()">⚙ Config</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- Setup banner if no API URL configured -->
+  <div class="setup-banner" id="setupBanner" style="display:none">
+    ⚠ Backend URL not set. <a href="#" onclick="openConfig()">Click here to configure</a> your Railway backend URL.
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">Total Videos</div>
+      <div class="metric-value" id="mTotal">0</div>
+      <div class="metric-sub">generated</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">This Week</div>
+      <div class="metric-value" id="mWeek">0</div>
+      <div class="metric-sub">videos</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Ready to Use</div>
+      <div class="metric-value" id="mReady">0</div>
+      <div class="metric-sub">with audio</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Last Run</div>
+      <div class="metric-value" style="font-size:16px; padding-top:6px" id="mLast">—</div>
+      <div class="metric-sub" id="mLastSub">never</div>
+    </div>
+  </div>
+
+  <!-- Run Section -->
+  <div class="run-section">
+    <div class="run-info">
+      <h2>Generate New Videos</h2>
+      <p>Finds trending topics → writes scripts → generates voiceovers → saves to dashboard</p>
+    </div>
+    <div class="run-controls">
+      <select class="count-select" id="countSelect">
+        <option value="1">1 video</option>
+        <option value="3" selected>3 videos</option>
+        <option value="5">5 videos</option>
+        <option value="10">10 videos</option>
+      </select>
+      <button class="btn-run" id="runBtn" onclick="runPipeline()">
+        ▶ Run Pipeline
+      </button>
+    </div>
+  </div>
+  <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-label" id="progressLabel"></div>
+  <div class="log-box" id="logBox"></div>
+
+  <br>
+
+  <!-- Two column: trends + tips -->
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-title">Latest Trends Fetched</div>
+      <div id="trendsList"><div class="empty-state">Run pipeline to fetch trends</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Upload Checklist</div>
+      <div style="font-size:13px; line-height:2; color: var(--muted); font-family:'DM Mono',monospace;">
+        ✅ Download MP3 from video card<br>
+        ✅ Open CapCut → New Project<br>
+        ✅ Import MP3 as audio<br>
+        ✅ Add stock video template<br>
+        ✅ Export as 1080×1920<br>
+        ✅ Upload to YouTube Shorts<br>
+        ✅ Paste title + description<br>
+        ✅ Add hashtags → Publish
+      </div>
+    </div>
+  </div>
+
+  <!-- Videos -->
+  <div class="videos-section">
+    <div class="panel-title">Generated Videos</div>
+    <div id="videosList"><div class="empty-state">No videos yet. Click "Run Pipeline" to start!</div></div>
+  </div>
+
+</main>
+
+<!-- Video Detail Modal -->
+<div class="modal-bg" id="videoModal">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle"></div>
+
+    <div class="modal-section">
+      <div class="modal-label">Hook (First 3 seconds)</div>
+      <div class="modal-content" id="modalHook"></div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-label">Full Script
+        <button class="copy-btn" onclick="copyText('modalScript')">Copy</button>
+      </div>
+      <div class="modal-content" id="modalScript"></div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-label">YouTube Description
+        <button class="copy-btn" onclick="copyText('modalDesc')">Copy</button>
+      </div>
+      <div class="modal-content" id="modalDesc"></div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-label">Hashtags
+        <button class="copy-btn" onclick="copyText('modalTags')">Copy</button>
+      </div>
+      <div class="modal-content" id="modalTags"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-sm" onclick="closeModal()">Close</button>
+      <button class="btn-sm primary" id="modalAudioBtn">⬇ Download MP3</button>
+    </div>
+  </div>
+</div>
+
+<!-- Config Modal -->
+<div class="modal-bg" id="configModal">
+  <div class="modal">
+    <div class="modal-title">⚙ Configuration</div>
+    <div class="modal-section">
+      <div class="modal-label">Railway Backend URL</div>
+      <input class="config-input" id="cfgBackend" placeholder="https://your-app.railway.app" />
+      <div style="font-size:11px; color:var(--muted); font-family:'DM Mono',monospace;">Get this from your Railway project dashboard</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-sm" onclick="closeConfig()">Cancel</button>
+      <button class="btn-sm primary" onclick="saveConfig()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+let BACKEND_URL = localStorage.getItem("backend_url") || "";
+
+function openConfig() {
+  document.getElementById("cfgBackend").value = BACKEND_URL;
+  document.getElementById("configModal").classList.add("open");
+}
+
+function closeConfig() {
+  document.getElementById("configModal").classList.remove("open");
+}
+
+function saveConfig() {
+  BACKEND_URL = document.getElementById("cfgBackend").value.trim().replace(/\/$/, "");
+  localStorage.setItem("backend_url", BACKEND_URL);
+  closeConfig();
+  checkSetup();
+  loadData();
+}
+
+function checkSetup() {
+  document.getElementById("setupBanner").style.display = BACKEND_URL ? "none" : "flex";
+}
+
+// ── LOGGING ─────────────────────────────────────────────────────────────────
+function log(msg, type = "info") {
+  const box = document.getElementById("logBox");
+  box.classList.add("visible");
+  const line = document.createElement("div");
+  const cls = type === "ok" ? "log-ok" : type === "err" ? "log-err" : "";
+  line.className = cls;
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setProgress(pct, label) {
+  document.getElementById("progressBar").classList.add("visible");
+  document.getElementById("progressFill").style.width = pct + "%";
+  document.getElementById("progressLabel").classList.add("visible");
+  document.getElementById("progressLabel").textContent = label;
+}
+
+// ── PIPELINE ─────────────────────────────────────────────────────────────────
+async function runPipeline() {
+  if (!BACKEND_URL) { openConfig(); return; }
+
+  const count = parseInt(document.getElementById("countSelect").value);
+  const btn = document.getElementById("runBtn");
+  btn.disabled = true;
+  btn.textContent = "⏳ Running...";
+  document.getElementById("statusPill").textContent = "Running";
+  document.getElementById("statusPill").className = "status-pill running";
+  document.getElementById("logBox").innerHTML = "";
+
+  log(`Starting pipeline — ${count} videos...`);
+  setProgress(10, "Fetching trending topics...");
+
+  try {
+    const resp = await fetch(`${BACKEND_URL}/api/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ count })
+    });
+
+    setProgress(60, "Generating scripts and voiceovers...");
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error || "Pipeline failed");
+    }
+
+    const data = await resp.json();
+    setProgress(100, `Done! ${data.videos?.length || 0} videos created.`);
+    log(`✅ Pipeline complete — ${data.videos?.length || 0} videos generated`, "ok");
+
+    // Update last run
+    const now = new Date();
+    document.getElementById("mLast").textContent = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    document.getElementById("mLastSub").textContent = now.toLocaleDateString();
+
+    await loadData();
+
+  } catch (e) {
+    log(`❌ Error: ${e.message}`, "err");
+    setProgress(0, "Failed");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "▶ Run Pipeline";
+    document.getElementById("statusPill").textContent = "Idle";
+    document.getElementById("statusPill").className = "status-pill";
+  }
+}
+
+// ── DATA LOADING ─────────────────────────────────────────────────────────────
+async function loadData() {
+  if (!BACKEND_URL) return;
+  try {
+    const [videosResp, trendsResp] = await Promise.all([
+      fetch(`${BACKEND_URL}/api/videos`),
+      fetch(`${BACKEND_URL}/api/trends`)
+    ]);
+    const videos = await videosResp.json();
+    const trends = await trendsResp.json();
+    renderVideos(videos);
+    renderTrends(trends);
+    updateMetrics(videos);
+  } catch (e) {
+    console.error("Load error:", e);
+  }
+}
+
+function updateMetrics(videos) {
+  document.getElementById("mTotal").textContent = videos.length;
+  const week = videos.filter(v => {
+    const d = new Date(v.created_at);
+    return (Date.now() - d) < 7 * 24 * 3600 * 1000;
+  }).length;
+  document.getElementById("mWeek").textContent = week;
+  document.getElementById("mReady").textContent = videos.filter(v => v.audio_url).length;
+}
+
+function renderTrends(trends) {
+  const el = document.getElementById("trendsList");
+  if (!trends.length) {
+    el.innerHTML = '<div class="empty-state">No trends yet</div>';
+    return;
+  }
+  el.innerHTML = trends.slice(0, 8).map((t, i) => `
+    <div class="trend-item">
+      <span class="trend-rank">${i+1}.</span>
+      <span class="trend-name">${t.topic?.slice(0, 70) || ''}</span>
+      <span class="trend-src">${(t.source || '').replace('reddit/', 'r/')}</span>
+    </div>
+  `).join("");
+}
+
+function renderVideos(videos) {
+  const el = document.getElementById("videosList");
+  if (!videos.length) {
+    el.innerHTML = '<div class="empty-state">No videos yet. Click "Run Pipeline" to start!</div>';
+    return;
+  }
+
+  el.innerHTML = videos.map(v => {
+    const date = new Date(v.created_at).toLocaleDateString();
+    const isNew = (Date.now() - new Date(v.created_at)) < 3600 * 1000;
+    return `
+    <div class="video-card">
+      <div>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+          <span class="badge ${isNew ? 'badge-new' : 'badge-ready'}">${isNew ? 'NEW' : 'Ready'}</span>
+          <span style="font-size:10px; color:var(--muted); font-family:'DM Mono',monospace;">${date}</span>
+        </div>
+        <div class="video-title">${v.title || 'Untitled'}</div>
+        <div class="video-hook">${(v.hook || '').slice(0, 100)}${v.hook?.length > 100 ? '...' : ''}</div>
+        <div class="video-tags">${(v.hashtags || '').slice(0, 80)}</div>
+      </div>
+      <div class="video-actions">
+        <button class="btn-sm primary" onclick='openVideo(${JSON.stringify(v).replace(/'/g, "&#39;")})'>View Details</button>
+        ${v.audio_url ? `<a href="${v.audio_url}" download><button class="btn-sm">⬇ MP3</button></a>` : '<button class="btn-sm" disabled>No Audio</button>'}
+      </div>
+    </div>
+  `}).join("");
+}
+
+// ── MODAL ────────────────────────────────────────────────────────────────────
+function openVideo(v) {
+  document.getElementById("modalTitle").textContent = v.title || "Untitled";
+  document.getElementById("modalHook").textContent = v.hook || "—";
+  document.getElementById("modalScript").textContent = v.script || "—";
+  document.getElementById("modalDesc").textContent = v.description || "—";
+  document.getElementById("modalTags").textContent = v.hashtags || "—";
+
+  const audioBtn = document.getElementById("modalAudioBtn");
+  if (v.audio_url) {
+    audioBtn.onclick = () => window.open(v.audio_url, "_blank");
+    audioBtn.disabled = false;
+  } else {
+    audioBtn.disabled = true;
+    audioBtn.textContent = "No Audio";
+  }
+
+  document.getElementById("videoModal").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("videoModal").classList.remove("open");
+}
+
+function copyText(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = event.target;
+    btn.textContent = "Copied!";
+    setTimeout(() => btn.textContent = "Copy", 1500);
+  });
+}
+
+// Close modals on bg click
+document.getElementById("videoModal").addEventListener("click", e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+document.getElementById("configModal").addEventListener("click", e => {
+  if (e.target === e.currentTarget) closeConfig();
+});
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+checkSetup();
+loadData();
+setInterval(loadData, 30000); // refresh every 30s
+</script>
+</body>
+</html>
